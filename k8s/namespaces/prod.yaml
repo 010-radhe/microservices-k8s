@@ -1,0 +1,35 @@
+# =============================================================================
+# NAMESPACE: prod
+# =============================================================================
+# PRODUCTION NAMESPACE CONSIDERATIONS:
+# - Apply stricter ResourceQuotas and LimitRanges
+# - Enable more restrictive NetworkPolicies
+# - Use separate RBAC with least-privilege access
+# - Consider enabling Pod Security Standards (PSS)
+#
+# REAL-WORLD TIP:
+# In production, namespaces often have:
+# - ResourceQuota (limit total CPU/memory for namespace)
+# - LimitRange (set default limits for pods)
+# - NetworkPolicies (restrict traffic)
+# - Stricter RBAC (limited access)
+# =============================================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prod
+  labels:
+    environment: production
+    team: platform
+    managed-by: kubectl
+    # Pod Security Standards label (Kubernetes 1.23+)
+    # Enforces security best practices for pods
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    description: "Production environment - handle with care"
+    owner: "platform-team@company.com"
+    oncall: "platform-oncall@company.com"
+

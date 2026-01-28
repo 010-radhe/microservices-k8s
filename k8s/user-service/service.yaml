@@ -1,0 +1,79 @@
+# =============================================================================
+# SERVICE: user-service
+# =============================================================================
+# WHY SERVICES?
+# - Provides stable network endpoint for pods
+# - Pods are ephemeral (IP changes), Services are stable
+# - Load balancing across pod replicas
+# - Service discovery via DNS
+#
+# SERVICE TYPES:
+# 1. ClusterIP (default): Internal only, accessible within cluster
+# 2. NodePort: Exposes on each Node's IP at a static port (30000-32767)
+# 3. LoadBalancer: Cloud provider load balancer
+# 4. ExternalName: Maps to external DNS name
+#
+# KUBERNETES DNS:
+# - Full: <service>.<namespace>.svc.cluster.local
+# - Short (same namespace): <service>
+# - Example: user-service.dev.svc.cluster.local OR just user-service
+#
+# CKAD EXAM TOPICS:
+# - Create different service types
+# - Understand service discovery
+# - Debug connectivity using service DNS
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: dev
+  labels:
+    app: user-service
+    component: service
+spec:
+  # ClusterIP: Internal access only (default type)
+  # Other microservices can reach this via DNS: user-service:3000
+  type: ClusterIP
+  
+  # Selector determines which pods this Service routes to
+  # MUST match the pod's labels
+  selector:
+    app: user-service
+  
+  ports:
+    - name: http
+      # Port the service listens on (what clients use)
+      port: 3000
+      # Port the container is listening on
+      targetPort: 3000
+      # Protocol (TCP is default)
+      protocol: TCP
+
+---
+# =============================================================================
+# OPTIONAL: NodePort Service for Direct Access (Development/Testing)
+# =============================================================================
+# Uncomment this if you want to access user-service directly without gateway
+# Access via: http://<minikube-ip>:<nodePort>
+# =============================================================================
+
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: user-service-nodeport
+#   namespace: dev
+#   labels:
+#     app: user-service
+#     type: external
+# spec:
+#   type: NodePort
+#   selector:
+#     app: user-service
+#   ports:
+#     - name: http
+#       port: 3000
+#       targetPort: 3000
+#       nodePort: 30001  # Accessible on all nodes at this port
+

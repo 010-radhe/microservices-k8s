@@ -1,0 +1,31 @@
+# =============================================================================
+# CONFIGMAP: api-gateway
+# =============================================================================
+# Configuration for the API Gateway
+# Contains routing information to internal services
+# =============================================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-gateway-config
+  namespace: dev
+  labels:
+    app: api-gateway
+    component: config
+    environment: dev
+data:
+  PORT: "3002"
+  SERVICE_NAME: "api-gateway"
+  ENVIRONMENT: "development"
+  
+  # Internal service endpoints (Kubernetes DNS)
+  USER_SERVICE_HOST: "user-service"
+  USER_SERVICE_PORT: "3000"
+  ORDER_SERVICE_HOST: "order-service"
+  ORDER_SERVICE_PORT: "3001"
+  
+  # Gateway settings
+  TIMEOUT_MS: "10000"
+  LOG_LEVEL: "info"
+

@@ -1,0 +1,104 @@
+# =============================================================================
+# ROLEBINDING: microservices-rolebinding
+# =============================================================================
+# WHY ROLEBINDINGS?
+# - Connects a Role to a subject (User, Group, or ServiceAccount)
+# - "WHO can do WHAT" = Subject + Role
+# - RoleBinding = namespace-scoped binding
+# - ClusterRoleBinding = cluster-scoped binding
+#
+# SUBJECTS:
+# - User: Human user (managed outside Kubernetes)
+# - Group: Group of users
+# - ServiceAccount: Identity for pods
+#
+# CKAD EXAM TOPICS:
+# - Create RoleBindings
+# - Bind roles to service accounts
+# - Test permissions with kubectl auth can-i
+#
+# KUBECTL COMMANDS:
+#   kubectl create rolebinding microservices-rb \
+#     --role=microservices-role \
+#     --serviceaccount=dev:microservices-sa -n dev
+#   kubectl get rolebindings -n dev
+#   kubectl describe rolebinding microservices-rolebinding -n dev
+# =============================================================================
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: microservices-rolebinding
+  namespace: dev
+  labels:
+    app: microservices
+    component: rbac
+# roleRef defines which Role to grant
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: microservices-role
+# subjects defines WHO gets the permissions
+subjects:
+  - kind: ServiceAccount
+    name: microservices-sa
+    namespace: dev
+
+---
+# =============================================================================
+# CLUSTERROLEBINDING: For cluster-wide access (optional)
+# =============================================================================
+# Binds the ClusterRole to the ServiceAccount
+# This gives cluster-wide read access to the microservices-sa
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: microservices-cluster-reader-binding
+  labels:
+    app: microservices
+    component: rbac
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: microservices-cluster-reader
+subjects:
+  - kind: ServiceAccount
+    name: microservices-sa
+    namespace: dev
+
+---
+# =============================================================================
+# PRODUCTION NAMESPACE RBAC
+# =============================================================================
+# Same ServiceAccount and RoleBinding for prod namespace
+# In production, you might use different, more restrictive roles
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: microservices-sa
+  namespace: prod
+  labels:
+    app: microservices
+    component: rbac
+    environment: prod
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: microservices-rolebinding
+  namespace: prod
+  labels:
+    app: microservices
+    component: rbac
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: microservices-role
+subjects:
+  - kind: ServiceAccount
+    name: microservices-sa
+    namespace: prod
+

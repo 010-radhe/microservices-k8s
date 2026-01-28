@@ -1,0 +1,28 @@
+# =============================================================================
+# SERVICE: order-service
+# =============================================================================
+# ClusterIP service for internal communication
+# Other services can reach this via: order-service:3001
+# or: order-service.dev.svc.cluster.local:3001
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: dev
+  labels:
+    app: order-service
+    component: service
+spec:
+  type: ClusterIP
+  
+  selector:
+    app: order-service
+  
+  ports:
+    - name: http
+      port: 3001
+      targetPort: 3001
+      protocol: TCP
+

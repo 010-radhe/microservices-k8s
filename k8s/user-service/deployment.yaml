@@ -1,0 +1,210 @@
+# =============================================================================
+# DEPLOYMENT: user-service
+# =============================================================================
+# WHY DEPLOYMENTS?
+# - Declarative updates for Pods and ReplicaSets
+# - Rolling updates with zero downtime
+# - Rollback capabilities
+# - Scaling (manual or via HPA)
+# - Self-healing (recreates failed pods)
+#
+# CKAD EXAM TOPICS:
+# - Create and update Deployments
+# - Rolling updates and rollbacks
+# - Scaling deployments
+# - Resource management (requests/limits)
+# - Probes (liveness, readiness, startup)
+#
+# KEY SECTIONS EXPLAINED:
+# - replicas: Number of pod instances
+# - selector: How deployment finds its pods
+# - template: Pod specification (what to deploy)
+# - containers: Application container(s)
+# - resources: CPU/memory requests and limits
+# - probes: Health checks for the container
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: dev
+  labels:
+    app: user-service
+    version: v1
+    component: backend
+    # These labels help with organization and selection
+    team: platform
+    environment: dev
+spec:
+  # Number of pod replicas to maintain
+  # HPA can override this dynamically
+  replicas: 2
+  
+  # Selector MUST match template labels
+  # This is how the Deployment knows which Pods belong to it
+  selector:
+    matchLabels:
+      app: user-service
+  
+  # Deployment strategy for updates
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Maximum pods that can be created over desired count during update
+      maxSurge: 1
+      # Maximum pods that can be unavailable during update
+      maxUnavailable: 0
+  
+  # Pod template - defines the pods this Deployment creates
+  template:
+    metadata:
+      labels:
+        # These labels MUST match selector.matchLabels
+        app: user-service
+        version: v1
+      annotations:
+        # Prometheus scraping annotations (common in production)
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      # Service account for RBAC
+      serviceAccountName: microservices-sa
+      
+      # Security context at pod level
+      securityContext:
+        # Run as non-root user
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      
+      containers:
+        - name: user-service
+          # Image naming convention: registry/repository:tag
+          # For Minikube, we'll use local images (imagePullPolicy: Never)
+          image: user-service:latest
+          imagePullPolicy: Never  # Use local Minikube images
+          
+          # Container ports
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          
+          # ===========================================
+          # ENVIRONMENT VARIABLES
+          # ===========================================
+          env:
+            # From ConfigMap - individual keys
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: user-service-config
+                  key: PORT
+            - name: SERVICE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: user-service-config
+                  key: SERVICE_NAME
+            - name: ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: user-service-config
+                  key: ENVIRONMENT
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: user-service-config
+                  key: DB_HOST
+            
+            # From Secret - sensitive data
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-secret
+                  key: DB_PASSWORD
+            
+            # Downward API - get pod/node info
+            # Very useful for logging and debugging
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          
+          # ===========================================
+          # RESOURCE MANAGEMENT
+          # ===========================================
+          # CRITICAL for production and scheduling
+          # - requests: Minimum guaranteed resources (used for scheduling)
+          # - limits: Maximum resources allowed (enforced by kubelet)
+          resources:
+            requests:
+              # Minimum CPU/memory guaranteed to this container
+              # Scheduler uses this to find suitable nodes
+              cpu: "100m"      # 100 millicores = 0.1 CPU
+              memory: "128Mi"  # 128 Mebibytes
+            limits:
+              # Maximum resources - container is throttled/killed if exceeded
+              cpu: "500m"      # 500 millicores = 0.5 CPU
+              memory: "256Mi"  # 256 Mebibytes - OOMKilled if exceeded
+          
+          # ===========================================
+          # LIVENESS PROBE
+          # ===========================================
+          # Determines if container is ALIVE (running)
+          # If it fails, kubelet RESTARTS the container
+          # Use case: Detect deadlocks, infinite loops
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            # Wait before starting probes (app startup time)
+            initialDelaySeconds: 15
+            # How often to perform the probe
+            periodSeconds: 20
+            # Seconds after which probe times out
+            timeoutSeconds: 5
+            # Consecutive failures before restarting
+            failureThreshold: 3
+          
+          # ===========================================
+          # READINESS PROBE
+          # ===========================================
+          # Determines if container is READY to receive traffic
+          # If it fails, pod is removed from Service endpoints
+          # Use case: Wait for cache warmup, DB connection
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            # Must succeed this many times to be considered ready
+            successThreshold: 1
+            failureThreshold: 3
+          
+          # Security context at container level
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+      
+      # Graceful shutdown time before SIGKILL
+      terminationGracePeriodSeconds: 30
+      
+      # Restart policy for pods (Always, OnFailure, Never)
+      restartPolicy: Always
+

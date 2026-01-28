@@ -1,0 +1,43 @@
+# =============================================================================
+# CONFIGMAP: order-service
+# =============================================================================
+# This ConfigMap contains configuration for the order-service
+# Note how we configure the user-service URL using Kubernetes DNS names
+# =============================================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-service-config
+  namespace: dev
+  labels:
+    app: order-service
+    component: config
+    environment: dev
+data:
+  # Application configuration
+  PORT: "3001"
+  SERVICE_NAME: "order-service"
+  ENVIRONMENT: "development"
+  
+  # =============================================================
+  # INTER-SERVICE COMMUNICATION
+  # =============================================================
+  # This is KEY for microservices in Kubernetes!
+  # We use the Service DNS name, not pod IPs
+  # Format: <service-name>.<namespace>.svc.cluster.local
+  # Or just: <service-name> (same namespace)
+  # =============================================================
+  USER_SERVICE_HOST: "user-service"
+  USER_SERVICE_PORT: "3000"
+  
+  # Full DNS name (works across namespaces)
+  # USER_SERVICE_URL: "http://user-service.dev.svc.cluster.local:3000"
+  
+  # Logging
+  LOG_LEVEL: "debug"
+  
+  # Circuit breaker settings (for resilience)
+  RETRY_COUNT: "3"
+  TIMEOUT_MS: "5000"
+

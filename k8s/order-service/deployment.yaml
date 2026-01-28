@@ -1,0 +1,138 @@
+# =============================================================================
+# DEPLOYMENT: order-service
+# =============================================================================
+# This deployment demonstrates:
+# - Inter-service communication via Kubernetes DNS
+# - Using ConfigMaps for service discovery configuration
+# - All the same best practices as user-service
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: dev
+  labels:
+    app: order-service
+    version: v1
+    component: backend
+    team: platform
+    environment: dev
+spec:
+  replicas: 2
+  
+  selector:
+    matchLabels:
+      app: order-service
+  
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  
+  template:
+    metadata:
+      labels:
+        app: order-service
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3001"
+    spec:
+      serviceAccountName: microservices-sa
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      
+      containers:
+        - name: order-service
+          image: order-service:latest
+          imagePullPolicy: Never
+          
+          ports:
+            - name: http
+              containerPort: 3001
+              protocol: TCP
+          
+          env:
+            # From ConfigMap
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: order-service-config
+                  key: PORT
+            - name: SERVICE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: order-service-config
+                  key: SERVICE_NAME
+            - name: ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: order-service-config
+                  key: ENVIRONMENT
+            
+            # Inter-service communication configuration
+            # This is how order-service finds user-service
+            - name: USER_SERVICE_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: order-service-config
+                  key: USER_SERVICE_HOST
+            - name: USER_SERVICE_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: order-service-config
+                  key: USER_SERVICE_PORT
+            
+            # Downward API
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+      
+      terminationGracePeriodSeconds: 30
+      restartPolicy: Always
+

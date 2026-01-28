@@ -1,0 +1,34 @@
+# =============================================================================
+# NAMESPACE: dev
+# =============================================================================
+# WHY NAMESPACES?
+# - Namespaces provide logical isolation within a Kubernetes cluster
+# - Different teams/environments can share the same cluster
+# - Resource quotas and policies can be applied per namespace
+# - CKAD Exam: You MUST know how to create and work with namespaces
+#
+# COMMON NAMESPACE PATTERNS:
+# - dev, staging, prod (environment-based)
+# - team-a, team-b (team-based)
+# - frontend, backend (component-based)
+#
+# KUBECTL COMMANDS:
+#   kubectl apply -f dev.yaml
+#   kubectl get namespaces
+#   kubectl get all -n dev
+# =============================================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev
+  labels:
+    # Labels help organize and select resources
+    environment: development
+    team: platform
+    managed-by: kubectl
+  annotations:
+    # Annotations store non-identifying metadata
+    description: "Development environment for microservices"
+    owner: "devops-team@company.com"
+

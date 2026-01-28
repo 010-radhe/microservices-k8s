@@ -1,0 +1,218 @@
+# =============================================================================
+# NETWORKPOLICY: Microservices Isolation
+# =============================================================================
+# WHY NETWORKPOLICIES?
+# - By default, all pods can talk to all other pods (flat network)
+# - NetworkPolicies restrict traffic between pods
+# - Zero-trust security: only allow explicitly defined traffic
+# - Essential for production security
+#
+# HOW NETWORKPOLICIES WORK:
+# 1. If NO NetworkPolicy selects a pod, all traffic is allowed
+# 2. If ANY NetworkPolicy selects a pod, only defined traffic is allowed
+# 3. Policies are additive (union of all policies)
+#
+# POLICY TYPES:
+# - Ingress: Incoming traffic TO the pod
+# - Egress: Outgoing traffic FROM the pod
+#
+# PREREQUISITES:
+# - Network plugin must support NetworkPolicy (Calico, Cilium, Weave, etc.)
+# - Minikube: minikube start --cni=calico
+#
+# CKAD EXAM TOPICS:
+# - Create NetworkPolicies
+# - Understand ingress/egress rules
+# - Pod and namespace selectors
+#
+# KUBECTL COMMANDS:
+#   kubectl get networkpolicies -n dev
+#   kubectl describe networkpolicy api-gateway-policy -n dev
+# =============================================================================
+
+# =============================================================================
+# POLICY 1: API Gateway - Allow ingress from anywhere, egress to internal services
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-gateway-policy
+  namespace: dev
+  labels:
+    app: api-gateway
+    component: network-policy
+spec:
+  # Which pods this policy applies to
+  podSelector:
+    matchLabels:
+      app: api-gateway
+  
+  # Policy applies to both ingress and egress
+  policyTypes:
+    - Ingress
+    - Egress
+  
+  ingress:
+    # Allow traffic from anywhere (it's the public-facing gateway)
+    - {}
+  
+  egress:
+    # Allow traffic to user-service
+    - to:
+        - podSelector:
+            matchLabels:
+              app: user-service
+      ports:
+        - protocol: TCP
+          port: 3000
+    
+    # Allow traffic to order-service
+    - to:
+        - podSelector:
+            matchLabels:
+              app: order-service
+      ports:
+        - protocol: TCP
+          port: 3001
+    
+    # Allow DNS resolution (required for service discovery)
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+
+---
+# =============================================================================
+# POLICY 2: User Service - Only accept traffic from gateway and order-service
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: user-service-policy
+  namespace: dev
+  labels:
+    app: user-service
+    component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: user-service
+  
+  policyTypes:
+    - Ingress
+    - Egress
+  
+  ingress:
+    # Only allow from api-gateway
+    - from:
+        - podSelector:
+            matchLabels:
+              app: api-gateway
+      ports:
+        - protocol: TCP
+          port: 3000
+    
+    # Also allow from order-service (inter-service communication)
+    - from:
+        - podSelector:
+            matchLabels:
+              app: order-service
+      ports:
+        - protocol: TCP
+          port: 3000
+  
+  egress:
+    # Allow DNS
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+    
+    # In production: Allow database access
+    # - to:
+    #     - podSelector:
+    #         matchLabels:
+    #           app: postgres
+    #   ports:
+    #     - protocol: TCP
+    #       port: 5432
+
+---
+# =============================================================================
+# POLICY 3: Order Service - Accept from gateway, can call user-service
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: order-service-policy
+  namespace: dev
+  labels:
+    app: order-service
+    component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: order-service
+  
+  policyTypes:
+    - Ingress
+    - Egress
+  
+  ingress:
+    # Only allow from api-gateway
+    - from:
+        - podSelector:
+            matchLabels:
+              app: api-gateway
+      ports:
+        - protocol: TCP
+          port: 3001
+  
+  egress:
+    # Allow calling user-service
+    - to:
+        - podSelector:
+            matchLabels:
+              app: user-service
+      ports:
+        - protocol: TCP
+          port: 3000
+    
+    # Allow DNS
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+
+---
+# =============================================================================
+# POLICY 4: Default Deny (Optional - for strict security)
+# =============================================================================
+# Uncomment this to deny all traffic by default
+# Then only explicitly allowed traffic (from policies above) will work
+
+# apiVersion: networking.k8s.io/v1
+# kind: NetworkPolicy
+# metadata:
+#   name: default-deny-all
+#   namespace: dev
+# spec:
+#   podSelector: {}  # Applies to ALL pods in namespace
+#   policyTypes:
+#     - Ingress
+#     - Egress
+

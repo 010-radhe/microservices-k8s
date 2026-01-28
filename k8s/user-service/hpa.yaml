@@ -1,0 +1,99 @@
+# =============================================================================
+# HORIZONTAL POD AUTOSCALER (HPA): user-service
+# =============================================================================
+# WHY HPA?
+# - Automatically scales pods based on metrics (CPU, memory, custom)
+# - Handles traffic spikes without manual intervention
+# - Scales down during low usage to save resources
+#
+# PREREQUISITES:
+# - Metrics Server must be installed (Minikube: minikube addons enable metrics-server)
+# - Resource requests MUST be defined in Deployment (HPA needs baseline)
+#
+# HOW IT WORKS:
+# 1. HPA checks metrics every 15 seconds (default)
+# 2. Calculates desired replicas: ceil(currentReplicas * (currentMetric / desiredMetric))
+# 3. Scales up/down to maintain target metric
+#
+# CKAD EXAM TOPICS:
+# - Create HPA from kubectl or YAML
+# - Understand scaling behavior
+# - Troubleshoot why HPA isn't scaling
+#
+# KUBECTL COMMANDS:
+#   kubectl autoscale deployment user-service --cpu-percent=50 --min=2 --max=10
+#   kubectl get hpa -n dev
+#   kubectl describe hpa user-service-hpa -n dev
+# =============================================================================
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: user-service-hpa
+  namespace: dev
+  labels:
+    app: user-service
+    component: autoscaler
+spec:
+  # Reference to the resource being scaled
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: user-service
+  
+  # Minimum and maximum number of replicas
+  # Even under zero load, maintain minReplicas for availability
+  minReplicas: 2
+  maxReplicas: 10
+  
+  # Metrics to use for scaling decisions
+  metrics:
+    # Scale based on CPU utilization
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          # Target 50% average CPU utilization across all pods
+          # If average exceeds 50%, scale up; if below, scale down
+          type: Utilization
+          averageUtilization: 50
+    
+    # Scale based on Memory utilization
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          # Target 70% average memory utilization
+          type: Utilization
+          averageUtilization: 70
+  
+  # Behavior controls how fast scaling happens
+  # Useful to prevent thrashing (rapid up/down scaling)
+  behavior:
+    scaleDown:
+      # Stabilization window: wait this long before scaling down
+      # Prevents rapid scale-down during brief low-usage periods
+      stabilizationWindowSeconds: 300  # 5 minutes
+      policies:
+        - type: Percent
+          value: 50  # Scale down at most 50% of current replicas
+          periodSeconds: 60
+        - type: Pods
+          value: 2   # Or scale down at most 2 pods
+          periodSeconds: 60
+      # Use the policy that removes the least pods
+      selectPolicy: Min
+    
+    scaleUp:
+      # Scale up quickly to handle traffic spikes
+      stabilizationWindowSeconds: 0  # Scale up immediately
+      policies:
+        - type: Percent
+          value: 100  # Can double the replicas
+          periodSeconds: 60
+        - type: Pods
+          value: 4    # Or add at most 4 pods
+          periodSeconds: 60
+      # Use the policy that adds the most pods
+      selectPolicy: Max
+

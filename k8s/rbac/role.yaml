@@ -1,0 +1,108 @@
+# =============================================================================
+# ROLE: microservices-role
+# =============================================================================
+# WHY ROLES?
+# - Roles define WHAT actions can be performed on WHICH resources
+# - Follows principle of least privilege
+# - Role = namespace-scoped, ClusterRole = cluster-scoped
+#
+# ROLE vs CLUSTERROLE:
+# - Role: Permissions within a specific namespace
+# - ClusterRole: Permissions across all namespaces (or cluster-wide resources)
+#
+# VERBS (ACTIONS):
+# - get: Read a single resource
+# - list: Read collection of resources
+# - watch: Watch for changes
+# - create: Create new resources
+# - update: Update existing resources
+# - patch: Partially update resources
+# - delete: Delete resources
+# - deletecollection: Delete multiple resources
+#
+# CKAD EXAM TOPICS:
+# - Create Roles with specific permissions
+# - Understand verbs and resources
+# - Use kubectl auth can-i for testing
+#
+# KUBECTL COMMANDS:
+#   kubectl create role pod-reader --verb=get,list,watch --resource=pods -n dev
+#   kubectl get roles -n dev
+#   kubectl describe role microservices-role -n dev
+#   kubectl auth can-i list pods --as=system:serviceaccount:dev:microservices-sa -n dev
+# =============================================================================
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: microservices-role
+  namespace: dev
+  labels:
+    app: microservices
+    component: rbac
+rules:
+  # ===========================================
+  # PODS - Read access for debugging/logging
+  # ===========================================
+  - apiGroups: [""]  # "" = core API group
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  
+  # Pod logs - useful for troubleshooting
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get", "list"]
+  
+  # ===========================================
+  # CONFIGMAPS & SECRETS - Read only
+  # ===========================================
+  # Pods may need to read config at runtime
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+  
+  # Secrets - be very careful with this permission
+  # Only include if your app NEEDS to read secrets programmatically
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list"]
+  
+  # ===========================================
+  # SERVICES - Read access for service discovery
+  # ===========================================
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
+  
+  # ===========================================
+  # ENDPOINTS - For custom load balancing
+  # ===========================================
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "list", "watch"]
+
+---
+# =============================================================================
+# CLUSTERROLE: For cluster-wide read access (optional)
+# =============================================================================
+# Use this if pods need to access resources across namespaces
+# Be VERY careful - this grants cluster-wide access
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: microservices-cluster-reader
+  labels:
+    app: microservices
+    component: rbac
+rules:
+  # Read-only access to nodes (for debugging)
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+  
+  # Read namespaces
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list"]
+

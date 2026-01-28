@@ -1,0 +1,140 @@
+# =============================================================================
+# DEPLOYMENT: api-gateway
+# =============================================================================
+# The API Gateway is the single entry point for external traffic
+# It routes requests to internal microservices
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: dev
+  labels:
+    app: api-gateway
+    version: v1
+    component: frontend
+    team: platform
+    environment: dev
+spec:
+  replicas: 2
+  
+  selector:
+    matchLabels:
+      app: api-gateway
+  
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3002"
+    spec:
+      serviceAccountName: microservices-sa
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      
+      containers:
+        - name: api-gateway
+          image: api-gateway:latest
+          imagePullPolicy: Never
+          
+          ports:
+            - name: http
+              containerPort: 3002
+              protocol: TCP
+          
+          env:
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: PORT
+            - name: SERVICE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: SERVICE_NAME
+            - name: ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: ENVIRONMENT
+            - name: USER_SERVICE_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: USER_SERVICE_HOST
+            - name: USER_SERVICE_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: USER_SERVICE_PORT
+            - name: ORDER_SERVICE_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: ORDER_SERVICE_HOST
+            - name: ORDER_SERVICE_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: ORDER_SERVICE_PORT
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3002
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3002
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+      
+      terminationGracePeriodSeconds: 30
+      restartPolicy: Always
+

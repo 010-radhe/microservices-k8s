@@ -1,0 +1,66 @@
+# =============================================================================
+# CONFIGMAP: user-service
+# =============================================================================
+# WHY CONFIGMAPS?
+# - Store non-sensitive configuration data as key-value pairs
+# - Decouple configuration from container images
+# - Can be mounted as files or exposed as environment variables
+# - NEVER store passwords/secrets here (use Secrets instead)
+#
+# CKAD EXAM TOPICS:
+# - Create ConfigMaps from files, literals, or YAML
+# - Mount ConfigMaps as volumes
+# - Use ConfigMaps as environment variables
+#
+# CONFIGMAP VS SECRET:
+# - ConfigMap: Non-sensitive data (ports, hostnames, feature flags)
+# - Secret: Sensitive data (passwords, API keys, certificates)
+#
+# KUBECTL COMMANDS:
+#   kubectl create configmap user-config --from-literal=PORT=3000
+#   kubectl get configmaps -n dev
+#   kubectl describe configmap user-service-config -n dev
+# =============================================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: user-service-config
+  namespace: dev
+  labels:
+    app: user-service
+    component: config
+    environment: dev
+data:
+  # Application configuration
+  # These will be injected as environment variables into the pod
+  PORT: "3000"
+  SERVICE_NAME: "user-service"
+  ENVIRONMENT: "development"
+  
+  # Database configuration (non-sensitive parts only!)
+  # The actual password goes in a Secret
+  DB_HOST: "postgres.database.svc.cluster.local"
+  DB_PORT: "5432"
+  DB_NAME: "users_db"
+  
+  # Logging configuration
+  LOG_LEVEL: "debug"
+  LOG_FORMAT: "json"
+  
+  # Feature flags (great use case for ConfigMaps)
+  ENABLE_CACHE: "true"
+  CACHE_TTL_SECONDS: "300"
+  
+  # You can also store entire config files
+  # This creates a file at the mount path
+  app-config.json: |
+    {
+      "app": "user-service",
+      "version": "1.0.0",
+      "features": {
+        "newUserFlow": true,
+        "betaFeatures": false
+      }
+    }
+
